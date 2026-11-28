@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import type { ManagedUser, UserRole, UserStatus } from "@/types/admin";
 import { apiClient } from "@/lib/api";
+import { normalizeManagedUser } from "@/lib/normalize-user";
 
 export function useUsers() {
   const [users, setUsers] = useState<ManagedUser[]>([]);
@@ -14,7 +15,7 @@ export function useUsers() {
     setError(null);
     try {
       const data = await apiClient.get<ManagedUser[]>("/users");
-      setUsers(data);
+      setUsers(data.map((row) => normalizeManagedUser(row)));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to fetch users");
     } finally {

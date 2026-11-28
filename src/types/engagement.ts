@@ -39,6 +39,7 @@ export interface Engagement {
   periodStart?: string;
   periodEnd?: string;
   framework?: string;
+  jurisdiction?: string;
   members?: EngagementMember[];
   stats?: EngagementStats;
   createdAt: string;

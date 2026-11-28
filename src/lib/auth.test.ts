@@ -17,7 +17,7 @@ describe("authOptions", () => {
           id: "usr_1",
           email: "admin@example.com",
           name: "Admin",
-          role: "ADMIN",
+          role: "admin",
         },
       }),
     });
@@ -38,7 +38,7 @@ describe("authOptions", () => {
     expect(result).toMatchObject({
       id: "usr_1",
       email: "admin@example.com",
-      role: "ADMIN",
+      role: "admin",
       accessToken: "access-abc",
     });
   });

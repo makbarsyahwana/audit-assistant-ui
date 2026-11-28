@@ -16,7 +16,16 @@ export function useChat(engagementId?: string) {
   }, []);
 
   const sendMessage = useCallback(
-    async (query: string, options?: { forceDeepAnalysis?: boolean; knowledgeSourceIds?: string[] }) => {
+    async (
+      query: string,
+      options?: {
+        mode?: "audit" | "legal" | "compliance";
+        forceDeepAnalysis?: boolean;
+        knowledgeSourceIds?: string[];
+        jurisdictions?: string[];
+        includeGlobal?: boolean;
+      },
+    ) => {
       if (!query.trim()) return;
 
       const userMessage: ChatMessage = {
@@ -34,7 +43,7 @@ export function useChat(engagementId?: string) {
         // Real API call to audit-assistant-api
         const response = await apiClient.post<{
           answer: string;
-          citations: Array<{ chunkId: string; documentName: string; pageNumber?: number; content: string; score: number }>;
+          citations: Array<{ chunkId: string; engagementId?: string; documentName: string; pageNumber?: number; content: string; score: number }>;
           confidence: number;
           explanation: string;
           runId: string;
@@ -52,8 +61,11 @@ export function useChat(engagementId?: string) {
           query,
           engagementId,
           threadId: threadIdRef.current,
+          mode: options?.mode,
           forceDeepAnalysis: options?.forceDeepAnalysis,
           knowledgeSourceIds: options?.knowledgeSourceIds,
+          jurisdictions: options?.jurisdictions,
+          includeGlobal: options?.includeGlobal,
         });
 
         threadIdRef.current = response.threadId;
@@ -75,6 +87,7 @@ export function useChat(engagementId?: string) {
           citations: response.citations.map((c, idx) => ({
             id: `cite_${response.runId}_${idx}`,
             documentId: c.chunkId.split("_")[0] || c.chunkId,
+            engagementId: c.engagementId,
             documentTitle: c.documentName,
             chunkId: c.chunkId,
             pageNumber: c.pageNumber,

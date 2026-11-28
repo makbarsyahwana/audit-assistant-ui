@@ -252,8 +252,8 @@ export default function UsersPage() {
             </TableHeader>
             <TableBody>
               {filtered.map((user) => {
-                const roleCfg = roleConfig[user.role];
-                const stCfg = statusConfig[user.status];
+                const roleCfg = roleConfig[user.role] ?? roleConfig.auditor;
+                const stCfg = statusConfig[user.status] ?? statusConfig.active;
                 const StIcon = stCfg.icon;
                 return (
                   <TableRow key={user.id}>

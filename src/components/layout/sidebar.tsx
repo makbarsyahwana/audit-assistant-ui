@@ -47,7 +47,7 @@ export function Sidebar() {
   const pathname = usePathname();
   const { data: session } = useSession();
   const { config } = useModeContext();
-  const isAdmin = session?.user?.role === "ADMIN";
+  const isAdmin = session?.user?.role?.toLowerCase() === "admin";
 
   const isActive = (href: string) => {
     if (href === "/") return pathname === "/";

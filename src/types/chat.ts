@@ -10,6 +10,8 @@ export type ConfidenceLevel = "high" | "medium" | "low";
 export interface Citation {
   id: string;
   documentId: string;
+  /** Engagement that owns this citation; matches GLOBAL_ENGAGEMENT_ID for shared-corpus hits. */
+  engagementId?: string;
   documentTitle: string;
   chunkId: string;
   pageNumber?: number;
@@ -81,9 +83,12 @@ export interface ChatSession {
   updatedAt: string;
 }
 
+export type ChatAppMode = "audit" | "legal" | "compliance";
+
 export interface QueryRequest {
   query: string;
   engagementId: string;
+  mode?: ChatAppMode;
   sessionId?: string;
   entityId?: string;
   periodStart?: string;
@@ -91,6 +96,8 @@ export interface QueryRequest {
   docType?: string;
   retrievalMode?: RetrievalMode;
   forceDeepAnalysis?: boolean; // Force complex path even for simple queries
+  /** When false, retrieval is scoped to this engagement only (no shared global corpus). Default true. */
+  includeGlobal?: boolean;
 }
 
 export interface QueryResponse {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { Suspense, useState, useEffect, useRef } from "react";
 import { useSearchParams } from "next/navigation";
 import { Trash2, Eye, ShieldCheck } from "lucide-react";
 import { ChatMessage } from "@/components/chat/chat-message";
@@ -8,21 +8,35 @@ import { ChatInput } from "@/components/chat/chat-input";
 import { EmptyChat } from "@/components/chat/empty-chat";
 import { DeepAnalysisProgress } from "@/components/chat/deep-analysis-progress";
 import { useChat } from "@/hooks/useChat";
+import { useEngagement } from "@/hooks/useEngagements";
 import { cn } from "@/lib/utils";
 
 export type DetailLevel = "user" | "audit";
 
-export default function ChatPage() {
+function ChatPageContent() {
   const searchParams = useSearchParams();
   const engagementId = searchParams.get("engagement") ?? undefined;
+  const { engagement } = useEngagement(engagementId);
   const { messages, loading, sendMessage, clearMessages } = useChat(engagementId);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [detailLevel, setDetailLevel] = useState<DetailLevel>("user");
   const [isDeepAnalysis, setIsDeepAnalysis] = useState(false);
 
-  const handleSendMessage = (message: string, options?: { forceDeepAnalysis?: boolean }) => {
+  const handleSendMessage = (
+    message: string,
+    options?: {
+      mode?: "audit" | "legal" | "compliance";
+      forceDeepAnalysis?: boolean;
+      knowledgeSourceIds?: string[];
+      jurisdictions?: string[];
+      includeGlobal?: boolean;
+    },
+  ) => {
     setIsDeepAnalysis(options?.forceDeepAnalysis || false);
-    sendMessage(message, options);
+    sendMessage(message, {
+      ...options,
+      mode: options?.mode ?? engagement?.mode,
+    });
   };
 
   useEffect(() => {
@@ -110,9 +124,30 @@ export default function ChatPage() {
       {/* Harvey-style floating input */}
       <div className="px-8 pb-6 pt-2">
         <div className="mx-auto max-w-3xl">
-          <ChatInput onSend={handleSendMessage} loading={loading} />
+          <ChatInput
+            onSend={handleSendMessage}
+            loading={loading}
+            appMode={engagement?.mode}
+            defaultJurisdiction={engagement?.jurisdiction}
+          />
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ChatPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex h-full flex-col bg-background">
+          <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">
+            Loading…
+          </div>
+        </div>
+      }
+    >
+      <ChatPageContent />
+    </Suspense>
   );
 }

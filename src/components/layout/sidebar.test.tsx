@@ -37,4 +37,19 @@ describe("Sidebar", () => {
     render(createElement(Sidebar));
     expect(screen.queryByText("Admin")).not.toBeInTheDocument();
   });
+
+  it("shows Admin section when role is lowercase admin from API", () => {
+    mockUseSession.mockReturnValue({
+      data: {
+        user: {
+          name: "System Admin",
+          role: "admin",
+        },
+      },
+    });
+
+    render(createElement(Sidebar));
+    expect(screen.getByText("Admin")).toBeInTheDocument();
+    expect(screen.getByText("Knowledge Base")).toBeInTheDocument();
+  });
 });

@@ -1,7 +1,12 @@
 import type { DefaultSession } from "next-auth";
 import type { JWT as DefaultJWT } from "next-auth/jwt";
 
-export type UserRole = "ADMIN" | "AUDIT_MANAGER" | "AUDITOR" | "VIEWER";
+/**
+ * UI-facing role union. Lowercase matches the wire format emitted by the API's
+ * EnumLowercaseInterceptor (`src/common/interceptors/enum-lowercase.interceptor.ts`).
+ * Backend-internal checks still use Prisma's uppercase `Role` enum.
+ */
+export type UserRole = "admin" | "audit_manager" | "auditor" | "viewer";
 
 declare module "next-auth" {
   interface Session {

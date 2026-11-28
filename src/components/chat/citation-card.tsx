@@ -3,6 +3,7 @@
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfidenceIndicator } from "@/components/ui/confidence-indicator";
 import type { Citation } from "@/types/chat";
+import { GLOBAL_ENGAGEMENT_ID } from "@/lib/constants";
 import { truncate } from "@/lib/utils";
 
 interface CitationCardProps {
@@ -31,6 +32,14 @@ export function CitationCard({ citation, index }: CitationCardProps) {
             </div>
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            {citation.engagementId === GLOBAL_ENGAGEMENT_ID && (
+              <span
+                className="rounded-full bg-muted px-1.5 py-0.5 text-[9px] font-medium uppercase tracking-wide text-muted-foreground"
+                title="Sourced from the shared global corpus, not this engagement"
+              >
+                Global
+              </span>
+            )}
             {citation.pageNumber && (
               <span className="text-[10px] text-muted-foreground">
                 p.{citation.pageNumber}

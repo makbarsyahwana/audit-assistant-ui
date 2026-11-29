@@ -29,7 +29,8 @@ export type AuditEventType =
   | "evidence_pack_export"
   | "user_login"
   | "user_logout"
-  | "permission_change";
+  | "permission_change"
+  | "other";
 
 export interface AuditTrailEntry {
   id: string;
@@ -59,6 +60,10 @@ export interface QueryLogEntry {
   citationCount: number;
   agentSteps: AgentStep[];
   timestamp: string;
+  /** True when the system could not answer from the documents. */
+  abstained: boolean;
+  abstainReason?: string;
+  responseText?: string;
 }
 
 export interface AgentStep {

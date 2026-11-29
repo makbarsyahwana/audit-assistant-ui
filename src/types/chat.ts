@@ -72,7 +72,22 @@ export interface ChatMessage {
   // Agentic RAG fields
   complexity?: QueryComplexity;
   agenticTrace?: AgenticTrace;
+  /** True when the system withheld an answer because the documents don't support one. */
+  abstained?: boolean;
+  abstainReason?: AbstainReason;
+  /** Scope the question was asked in, so the notice can suggest the right next step. */
+  engagementId?: string;
+  includeGlobal?: boolean;
 }
+
+/** Why an answer was withheld (mirrors the API's abstainReason). */
+export type AbstainReason =
+  | "no_chunks"
+  | "llm_refused"
+  | "no_citations_low_confidence"
+  | "guardrail_blocked"
+  | "circuit_open"
+  | "low_confidence";
 
 export interface ChatSession {
   id: string;

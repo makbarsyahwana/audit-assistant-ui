@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import {
   FileSearch,
+  FileQuestion,
   Download,
   Search,
   Filter,
@@ -55,6 +56,17 @@ const eventTypeConfig: Record<AuditEventType, { label: string; color: string }> 
   user_login: { label: "Login", color: "bg-slate-100 text-slate-700 border-slate-200" },
   user_logout: { label: "Logout", color: "bg-slate-100 text-slate-700 border-slate-200" },
   permission_change: { label: "Permission", color: "bg-rose-100 text-rose-700 border-rose-200" },
+  other: { label: "Other", color: "bg-slate-100 text-slate-700 border-slate-200" },
+};
+
+/** Short labels for why a question went unanswered. */
+const abstainReasonLabel: Record<string, string> = {
+  no_chunks: "Nothing matched",
+  llm_refused: "Not in matched passages",
+  no_citations_low_confidence: "Uncited",
+  low_confidence: "Low confidence",
+  guardrail_blocked: "Blocked",
+  circuit_open: "Service down",
 };
 
 const stepStatusIcon: Record<AgentStep["status"], { icon: React.ElementType; color: string }> = {
@@ -64,7 +76,15 @@ const stepStatusIcon: Record<AgentStep["status"], { icon: React.ElementType; col
 };
 
 export default function AuditTrailPage() {
-  const { entries, queryLogs, loading, exportCsv } = useAuditTrail();
+  const {
+    entries,
+    queryLogs,
+    unansweredTotal,
+    unansweredOnly,
+    setUnansweredOnly,
+    loading,
+    exportCsv,
+  } = useAuditTrail();
   const [eventFilter, setEventFilter] = useState<string>("all");
   const [search, setSearch] = useState("");
   const [expandedLog, setExpandedLog] = useState<string | null>(null);
@@ -102,7 +122,7 @@ export default function AuditTrailPage() {
       </div>
 
       {/* KPIs */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-medium text-muted-foreground">Total Events</CardTitle>
@@ -133,6 +153,17 @@ export default function AuditTrailPage() {
                 ? `${((queryLogs.reduce((s, q) => s + q.confidence, 0) / queryLogs.length) * 100).toFixed(0)}%`
                 : "—"}
             </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium text-muted-foreground">Unanswered</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold text-amber-600">
+              <BasicNumberTicker value={unansweredTotal} delay={0.2} />
+            </div>
+            <p className="text-xs text-muted-foreground mt-1">Questions the documents could not answer</p>
           </CardContent>
         </Card>
       </div>
@@ -218,6 +249,30 @@ export default function AuditTrailPage() {
 
         {/* Query Logs Tab */}
         <TabsContent value="queries" className="space-y-4">
+          <div className="flex items-center gap-2" role="group" aria-label="Filter query logs">
+            <Button
+              size="sm"
+              variant={unansweredOnly ? "outline" : "default"}
+              aria-pressed={!unansweredOnly}
+              onClick={() => setUnansweredOnly(false)}
+            >
+              All questions
+            </Button>
+            <Button
+              size="sm"
+              variant={unansweredOnly ? "default" : "outline"}
+              aria-pressed={unansweredOnly}
+              onClick={() => setUnansweredOnly(true)}
+            >
+              <FileQuestion className="mr-1.5 h-3.5 w-3.5" />
+              Unanswered only ({unansweredTotal})
+            </Button>
+            {unansweredOnly && (
+              <p className="text-xs text-muted-foreground">
+                Questions the corpus could not answer. Use them to decide which documents or laws to add.
+              </p>
+            )}
+          </div>
           <Card>
             <CardContent className="p-0">
               <Table>
@@ -237,9 +292,8 @@ export default function AuditTrailPage() {
                   {queryLogs.map((log) => {
                     const isExpanded = expandedLog === log.id;
                     return (
-                      <>
+                      <Fragment key={log.id}>
                         <TableRow
-                          key={log.id}
                           className="cursor-pointer hover:bg-muted/50"
                           onClick={() => setExpandedLog(isExpanded ? null : log.id)}
                         >
@@ -257,7 +311,16 @@ export default function AuditTrailPage() {
                           <TableCell className="text-sm text-muted-foreground">
                             {log.engagementName}
                           </TableCell>
-                          <TableCell className="text-sm max-w-xs truncate">{log.query}</TableCell>
+                          <TableCell className="text-sm max-w-xs">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <span className="truncate">{log.query}</span>
+                              {log.abstained && (
+                                <span className="shrink-0 rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                                  {abstainReasonLabel[log.abstainReason ?? ""] ?? "Unanswered"}
+                                </span>
+                              )}
+                            </div>
+                          </TableCell>
                           <TableCell>
                             <Badge variant="secondary" className="text-[10px] capitalize">
                               {log.retrievalMode}
@@ -282,7 +345,7 @@ export default function AuditTrailPage() {
                           </TableCell>
                         </TableRow>
                         {isExpanded && (
-                          <TableRow key={`${log.id}-detail`}>
+                          <TableRow>
                             <TableCell colSpan={8} className="bg-muted/30 p-4">
                               <div className="space-y-3">
                                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -320,7 +383,7 @@ export default function AuditTrailPage() {
                             </TableCell>
                           </TableRow>
                         )}
-                      </>
+                      </Fragment>
                     );
                   })}
                 </TableBody>

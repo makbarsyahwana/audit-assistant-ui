@@ -8,6 +8,7 @@ import { useState } from "react";
 import { CitationCard } from "./citation-card";
 import { ConfidenceBar } from "./confidence-bar";
 import { AgenticTraceView } from "./agentic-trace";
+import { AbstainNotice } from "./abstain-notice";
 import type { ChatMessage as ChatMessageType } from "@/types/chat";
 import { getInitials, formatConfidence } from "@/lib/utils";
 
@@ -88,8 +89,17 @@ export function ChatMessage({ message, detailLevel = "user" }: ChatMessageProps)
         </div>
       )}
 
-      {/* Confidence bar */}
-      {message.confidence !== undefined && (
+      {/* Withheld answer: explain why and what to do next */}
+      {message.abstained && (
+        <AbstainNotice
+          reason={message.abstainReason}
+          engagementId={message.engagementId}
+          includeGlobal={message.includeGlobal}
+        />
+      )}
+
+      {/* Confidence bar (not meaningful for a withheld answer) */}
+      {message.confidence !== undefined && !message.abstained && (
         <ConfidenceBar
           confidence={message.confidence}
           latencyMs={isAuditView ? message.latencyMs : undefined}

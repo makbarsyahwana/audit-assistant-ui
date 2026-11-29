@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useRef } from "react";
-import type { ChatMessage, QueryComplexity, QueryRequest } from "@/types/chat";
+import type { AbstainReason, ChatMessage, QueryComplexity } from "@/types/chat";
 import { apiClient } from "@/lib/api";
 
 export function useChat(engagementId?: string) {
@@ -43,9 +43,19 @@ export function useChat(engagementId?: string) {
         // Real API call to audit-assistant-api
         const response = await apiClient.post<{
           answer: string;
-          citations: Array<{ chunkId: string; engagementId?: string; documentName: string; pageNumber?: number; content: string; score: number }>;
+          citations: Array<{
+            chunkId: string;
+            documentId?: string;
+            engagementId?: string;
+            documentName?: string;
+            pageNumber?: number;
+            excerpt?: string;
+            score?: number;
+          }>;
           confidence: number;
           explanation: string;
+          abstained?: boolean;
+          abstainReason?: AbstainReason;
           runId: string;
           threadId: string;
           complexity?: "simple" | "complex";
@@ -86,18 +96,22 @@ export function useChat(engagementId?: string) {
           content: response.answer,
           citations: response.citations.map((c, idx) => ({
             id: `cite_${response.runId}_${idx}`,
-            documentId: c.chunkId.split("_")[0] || c.chunkId,
+            documentId: c.documentId || c.chunkId,
             engagementId: c.engagementId,
-            documentTitle: c.documentName,
+            documentTitle: c.documentName || "Untitled document",
             chunkId: c.chunkId,
             pageNumber: c.pageNumber,
-            snippet: c.content,
-            score: c.score,
+            snippet: c.excerpt ?? "",
+            score: c.score ?? 0,
             retrievalType: "hybrid" as const,
           })),
           confidence: response.confidence,
           confidenceLevel,
           explanation: response.explanation,
+          abstained: Boolean(response.abstained),
+          abstainReason: response.abstainReason,
+          engagementId,
+          includeGlobal: options?.includeGlobal ?? true,
           timestamp: new Date().toISOString(),
           complexity: resolvedComplexity,
           agenticTrace: response.agenticTrace

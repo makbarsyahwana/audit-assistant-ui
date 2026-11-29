@@ -48,6 +48,7 @@ export function useChat(engagementId?: string) {
             documentId?: string;
             engagementId?: string;
             documentName?: string;
+            sourceUrl?: string | null;
             pageNumber?: number;
             excerpt?: string;
             score?: number;
@@ -99,6 +100,7 @@ export function useChat(engagementId?: string) {
             documentId: c.documentId || c.chunkId,
             engagementId: c.engagementId,
             documentTitle: c.documentName || "Untitled document",
+            sourceUrl: c.sourceUrl || undefined,
             chunkId: c.chunkId,
             pageNumber: c.pageNumber,
             snippet: c.excerpt ?? "",

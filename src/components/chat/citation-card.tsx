@@ -1,5 +1,6 @@
 "use client";
 
+import { ExternalLink } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { ConfidenceIndicator } from "@/components/ui/confidence-indicator";
 import type { Citation } from "@/types/chat";
@@ -9,6 +10,17 @@ import { truncate } from "@/lib/utils";
 interface CitationCardProps {
   citation: Citation;
   index: number;
+}
+
+/** Only link out to http(s) URLs; source URLs come from scraped pages. */
+export function isSafeSourceUrl(url?: string): url is string {
+  if (!url) return false;
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 export function CitationCard({ citation, index }: CitationCardProps) {
@@ -55,6 +67,17 @@ export function CitationCard({ citation, index }: CitationCardProps) {
 
         <div className="flex items-center justify-between pt-1">
           <ConfidenceIndicator value={citation.score} size="sm" />
+          {isSafeSourceUrl(citation.sourceUrl) && (
+            <a
+              href={citation.sourceUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-foreground underline-offset-2 hover:underline"
+            >
+              View source
+              <ExternalLink className="h-3 w-3" aria-hidden="true" />
+            </a>
+          )}
         </div>
       </CardContent>
     </Card>

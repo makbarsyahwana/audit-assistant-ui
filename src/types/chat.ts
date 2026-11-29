@@ -13,6 +13,8 @@ export interface Citation {
   /** Engagement that owns this citation; matches GLOBAL_ENGAGEMENT_ID for shared-corpus hits. */
   engagementId?: string;
   documentTitle: string;
+  /** Link to the official source (sourced legal documents only). */
+  sourceUrl?: string;
   chunkId: string;
   pageNumber?: number;
   sectionPath?: string;

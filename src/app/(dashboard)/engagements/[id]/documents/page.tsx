@@ -5,21 +5,18 @@ import { useParams } from "next/navigation";
 import Link from "next/link";
 import {
   ArrowLeft,
-  Search,
-  Upload,
   FileText,
   Filter,
-  Download,
-  Eye,
+  Loader2,
+  Search,
   Trash2,
   MoreHorizontal,
   X,
 } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Separator } from "@/components/ui/separator";
 import {
   Table,
   TableBody,
@@ -34,9 +31,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
   DialogFooter,
-  DialogClose,
 } from "@/components/ui/dialog";
 import {
   DropdownMenu,
@@ -51,11 +46,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Input } from "@/components/ui/input";
 import { VerticalCutReveal } from "@/components/fancy/vertical-cut-reveal";
+import { UploadDocumentDialog } from "@/components/documents/upload-document-dialog";
 import { useDocuments } from "@/hooks/useDocuments";
 import { formatDate } from "@/lib/utils";
-import type { DocumentType, ConfidentialityLevel } from "@/types/document";
+import type {
+  AuditDocument,
+  DocumentType,
+  ConfidentialityLevel,
+  IngestionStatus,
+} from "@/types/document";
+
+const statusLabel: Record<IngestionStatus, string> = {
+  pending: "Queued",
+  processing: "Indexing",
+  completed: "Indexed",
+  failed: "Failed",
+};
 
 const docTypeOptions: { label: string; value: DocumentType }[] = [
   { label: "Policy", value: "policy" },
@@ -85,12 +92,28 @@ function formatFileSize(bytes?: number): string {
 export default function DocumentsPage() {
   const params = useParams();
   const engagementId = params.id as string;
-  const { documents, loading } = useDocuments(engagementId);
+  const { documents, loading, uploadDocument, deleteDocument } = useDocuments(engagementId);
 
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [confidentialityFilter, setConfidentialityFilter] = useState<string>("all");
-  const [showUpload, setShowUpload] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<AuditDocument | null>(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const confirmDelete = async () => {
+    if (!pendingDelete) return;
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      await deleteDocument(pendingDelete.id);
+      setPendingDelete(null);
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : "Delete failed. Try again.");
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const filtered = documents.filter((doc) => {
     const matchesSearch =
@@ -121,113 +144,7 @@ export default function DocumentsPage() {
               Documents
             </VerticalCutReveal>
           </h1>
-          <Dialog open={showUpload} onOpenChange={setShowUpload}>
-            <DialogTrigger asChild>
-              <Button>
-                <Upload className="mr-2 h-4 w-4" />
-                Upload Document
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-lg">
-              <DialogHeader>
-                <DialogTitle>Upload Document</DialogTitle>
-                <DialogDescription>
-                  Upload a document with metadata for indexing and retrieval.
-                </DialogDescription>
-              </DialogHeader>
-              <div className="space-y-4 py-4">
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">File</label>
-                  <div className="flex items-center justify-center rounded-lg border-2 border-dashed border-muted-foreground/25 p-8 transition-colors hover:border-muted-foreground/50">
-                    <div className="text-center">
-                      <Upload className="mx-auto h-8 w-8 text-muted-foreground/50 mb-2" />
-                      <p className="text-sm text-muted-foreground">
-                        Drag & drop or click to browse
-                      </p>
-                      <p className="text-xs text-muted-foreground/70 mt-1">
-                        PDF, DOCX, XLSX, PPTX, HTML, MD (max 50MB)
-                      </p>
-                    </div>
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <label className="text-sm font-medium">Title</label>
-                  <Input placeholder="Document title" />
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Document Type</label>
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {docTypeOptions.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Confidentiality</label>
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select level" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {confidentialityOptions.map((opt) => (
-                          <SelectItem key={opt.value} value={opt.value}>
-                            {opt.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Control ID</label>
-                    <Input placeholder="e.g. AC-01" />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Source System</label>
-                    <Select>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select source" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="upload">Manual Upload</SelectItem>
-                        <SelectItem value="sharepoint">SharePoint</SelectItem>
-                        <SelectItem value="confluence">Confluence</SelectItem>
-                        <SelectItem value="jira">Jira</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Period Start</label>
-                    <Input type="date" />
-                  </div>
-                  <div className="space-y-2">
-                    <label className="text-sm font-medium">Period End</label>
-                    <Input type="date" />
-                  </div>
-                </div>
-              </div>
-              <DialogFooter>
-                <DialogClose asChild>
-                  <Button variant="outline">Cancel</Button>
-                </DialogClose>
-                <Button onClick={() => setShowUpload(false)}>
-                  <Upload className="mr-2 h-4 w-4" />
-                  Upload & Index
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+          <UploadDocumentDialog onUpload={uploadDocument} />
         </div>
       </div>
 
@@ -368,9 +285,21 @@ export default function DocumentsPage() {
                       {formatFileSize(doc.sizeBytes)}
                     </TableCell>
                     <TableCell>
-                      <Badge variant="outline" className="text-xs capitalize">
-                        {doc.ingestionStatus ?? "pending"}
+                      <Badge
+                        variant={doc.ingestionStatus === "failed" ? "destructive" : "outline"}
+                        className="text-xs gap-1"
+                        title={doc.ingestionStatus === "failed" ? doc.ingestionError : undefined}
+                      >
+                        {(doc.ingestionStatus === "pending" || doc.ingestionStatus === "processing") && (
+                          <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
+                        )}
+                        {statusLabel[doc.ingestionStatus ?? "pending"]}
                       </Badge>
+                      {doc.ingestionStatus === "failed" && doc.ingestionError && (
+                        <p className="mt-1 max-w-[220px] truncate text-[10px] text-destructive">
+                          {doc.ingestionError}
+                        </p>
+                      )}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
                       {formatDate(doc.updatedAt)}
@@ -378,20 +307,18 @@ export default function DocumentsPage() {
                     <TableCell>
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="icon" className="h-8 w-8">
+                          <Button variant="ghost" size="icon" className="h-8 w-8" aria-label={`Actions for ${doc.title}`}>
                             <MoreHorizontal className="h-4 w-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem>
-                            <Eye className="mr-2 h-3.5 w-3.5" />
-                            View
-                          </DropdownMenuItem>
-                          <DropdownMenuItem>
-                            <Download className="mr-2 h-3.5 w-3.5" />
-                            Download
-                          </DropdownMenuItem>
-                          <DropdownMenuItem className="text-destructive focus:text-destructive">
+                          <DropdownMenuItem
+                            className="text-destructive focus:text-destructive"
+                            onSelect={() => {
+                              setDeleteError(null);
+                              setPendingDelete(doc);
+                            }}
+                          >
                             <Trash2 className="mr-2 h-3.5 w-3.5" />
                             Delete
                           </DropdownMenuItem>
@@ -405,6 +332,37 @@ export default function DocumentsPage() {
           )}
         </CardContent>
       </Card>
+
+      <Dialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setPendingDelete(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Delete document?</DialogTitle>
+            <DialogDescription>
+              {pendingDelete?.title} will be removed from this engagement and from search. Answers
+              will no longer cite it. This cannot be undone.
+            </DialogDescription>
+          </DialogHeader>
+          {deleteError && (
+            <p role="alert" className="text-sm text-destructive">
+              {deleteError}
+            </p>
+          )}
+          <DialogFooter>
+            <Button variant="outline" disabled={deleting} onClick={() => setPendingDelete(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" disabled={deleting} onClick={confirmDelete}>
+              {deleting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              Delete document
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

@@ -1,17 +1,37 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
-import type { AuditDocument } from "@/types/document";
+import { useState, useEffect, useCallback, useRef } from "react";
+import type { AuditDocument, UploadDocumentInput } from "@/types/document";
 import { apiClient } from "@/lib/api";
 
 interface PaginatedResponse<T> {
   data: T[];
 }
 
+/** How often to re-check documents that are still being indexed. */
+export const INDEXING_POLL_MS = 4000;
+
+const isIndexing = (doc: AuditDocument) =>
+  doc.ingestionStatus === "pending" || doc.ingestionStatus === "processing";
+
+/** Build the multipart body POST /documents/upload expects. */
+export function buildUploadForm(file: File, input: UploadDocumentInput): FormData {
+  const form = new FormData();
+  form.append("file", file);
+  for (const [key, value] of Object.entries(input)) {
+    if (value !== undefined && value !== null && String(value).trim() !== "") {
+      form.append(key, String(value));
+    }
+  }
+  return form;
+}
+
 export function useDocuments(engagementId?: string) {
   const [documents, setDocuments] = useState<AuditDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const documentsRef = useRef<AuditDocument[]>([]);
+  documentsRef.current = documents;
 
   const fetchDocuments = useCallback(async () => {
     setLoading(true);
@@ -21,9 +41,9 @@ export function useDocuments(engagementId?: string) {
       if (engagementId) {
         params.set("engagementId", engagementId);
       }
-      const query = params.toString();
+      params.set("limit", "200");
       const response = await apiClient.get<PaginatedResponse<AuditDocument>>(
-        `/documents${query ? `?${query}` : ""}`
+        `/documents?${params.toString()}`
       );
       setDocuments(response.data);
     } catch (err) {
@@ -37,10 +57,49 @@ export function useDocuments(engagementId?: string) {
     fetchDocuments();
   }, [fetchDocuments]);
 
+  // Poll indexing status while any document is still pending/processing.
+  const hasIndexing = documents.some(isIndexing);
+  useEffect(() => {
+    if (!hasIndexing) return;
+    const timer = setInterval(async () => {
+      const pending = documentsRef.current.filter(isIndexing);
+      const updated = await Promise.all(
+        pending.map((doc) =>
+          apiClient
+            .post<AuditDocument>(`/documents/${doc.id}/refresh-status`)
+            .catch(() => doc)
+        )
+      );
+      const byId = new Map(updated.map((d) => [d.id, d]));
+      setDocuments((prev) => prev.map((d) => byId.get(d.id) ?? d));
+    }, INDEXING_POLL_MS);
+    return () => clearInterval(timer);
+  }, [hasIndexing]);
+
+  /** Upload a file to this engagement and add it to the list as "processing". */
+  const uploadDocument = useCallback(
+    async (file: File, input: Omit<UploadDocumentInput, "engagementId">) => {
+      const created = await apiClient.upload<AuditDocument>(
+        "/documents/upload",
+        buildUploadForm(file, { ...input, engagementId })
+      );
+      setDocuments((prev) => [created, ...prev]);
+      return created;
+    },
+    [engagementId]
+  );
+
+  const deleteDocument = useCallback(async (id: string) => {
+    await apiClient.delete(`/documents/${id}`);
+    setDocuments((prev) => prev.filter((d) => d.id !== id));
+  }, []);
+
   return {
     documents,
     loading,
     error,
     refetch: fetchDocuments,
+    uploadDocument,
+    deleteDocument,
   };
 }

@@ -3,7 +3,7 @@ import { getSession, signOut } from "next-auth/react";
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 interface ApiError {
-  message: string;
+  message: string | string[];
   statusCode: number;
   error?: string;
 }
@@ -19,8 +19,10 @@ class ApiClient {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
+    // Multipart bodies need the browser to set Content-Type with its boundary.
+    const isForm = typeof FormData !== "undefined" && options.body instanceof FormData;
     const headers: Record<string, string> = {
-      "Content-Type": "application/json",
+      ...(isForm ? {} : { "Content-Type": "application/json" }),
       ...(options.headers as Record<string, string>),
     };
 
@@ -43,7 +45,9 @@ class ApiClient {
         message: response.statusText,
         statusCode: response.status,
       }));
-      throw new Error(error.message || `API Error: ${response.status}`);
+      // Nest validation errors arrive as a list of messages.
+      const message = Array.isArray(error.message) ? error.message.join("; ") : error.message;
+      throw new Error(message || `API Error: ${response.status}`);
     }
 
     if (response.status === 204) {
@@ -73,6 +77,11 @@ class ApiClient {
 
   async delete<T>(endpoint: string): Promise<T> {
     return this.request<T>(endpoint, { method: "DELETE" });
+  }
+
+  /** POST a multipart form (file uploads). */
+  async upload<T>(endpoint: string, form: FormData): Promise<T> {
+    return this.request<T>(endpoint, { method: "POST", body: form });
   }
 }
 

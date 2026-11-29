@@ -46,8 +46,23 @@ export interface AuditDocument {
   sizeBytes?: number;
   mimeType?: string;
   ragDocumentId?: string;
+  ragJobId?: string;
+  /** Why indexing failed, when ingestionStatus is "failed". */
+  ingestionError?: string;
   uploadedById?: string;
   metadata?: Record<string, unknown>;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Form fields sent with a file to POST /documents/upload. */
+export interface UploadDocumentInput {
+  engagementId?: string;
+  title?: string;
+  docType?: DocumentType;
+  confidentiality?: ConfidentialityLevel;
+  controlId?: string;
+  periodStart?: string;
+  periodEnd?: string;
+  jurisdiction?: string;
 }

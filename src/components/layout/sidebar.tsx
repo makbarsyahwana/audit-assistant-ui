@@ -16,6 +16,7 @@ import {
   CheckSquare,
   Plus,
   Shield,
+  Sparkles,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { getInitials } from "@/lib/utils";
@@ -30,6 +31,7 @@ interface NavItem {
 
 const platformNav: NavItem[] = [
   { label: "Counsel", href: "/chat", icon: MessageSquare },
+  { label: "Research Agent", href: "/agent", icon: Sparkles },
   { label: "Repository", href: "/repository", icon: FolderOpen },
   { label: "Playbooks", href: "/playbooks", icon: BookOpen },
 ];

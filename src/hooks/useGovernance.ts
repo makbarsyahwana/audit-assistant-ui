@@ -34,13 +34,19 @@ export function useGovernance() {
     fetchData();
   }, [fetchData]);
 
-  const setKillSwitchLevel = useCallback((level: KillSwitchLevel, reason?: string) => {
-    setKillSwitch({
-      level,
-      reason,
-      activatedBy: "Current User",
-      activatedAt: new Date().toISOString(),
-    });
+  // Changes the engine's kill switch through the API (audit-logged there).
+  // This used to update local state only, so "Hard stop" stopped nothing.
+  const setKillSwitchLevel = useCallback(async (level: KillSwitchLevel, reason?: string) => {
+    setError(null);
+    try {
+      const state = await apiClient.post<KillSwitchState>("/governance/kill-switch", {
+        level,
+        reason,
+      });
+      setKillSwitch(state);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to change the kill switch");
+    }
   }, []);
 
   const resolveAlert = useCallback((alertId: string) => {

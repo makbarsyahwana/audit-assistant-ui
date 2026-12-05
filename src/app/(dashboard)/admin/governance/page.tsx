@@ -42,8 +42,15 @@ const killSwitchConfig: Record<KillSwitchLevel, { label: string; icon: React.Ele
 };
 
 export default function GovernancePage() {
-  const { modelCards, killSwitch, goalDriftAlerts, loading, setKillSwitchLevel, resolveAlert } =
-    useGovernance();
+  const {
+    modelCards,
+    killSwitch,
+    goalDriftAlerts,
+    loading,
+    error,
+    setKillSwitchLevel,
+    resolveAlert,
+  } = useGovernance();
 
   const [expandedCard, setExpandedCard] = useState<string | null>(null);
   const [showKillSwitchDialog, setShowKillSwitchDialog] = useState(false);
@@ -71,6 +78,14 @@ export default function GovernancePage() {
 
   return (
     <div className="space-y-6">
+      {error && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 bg-destructive/10 px-4 py-2 text-sm text-destructive"
+        >
+          {error}
+        </div>
+      )}
       {/* Header */}
       <div className="flex items-center justify-between">
         <h1 className="text-2xl font-bold tracking-tight">

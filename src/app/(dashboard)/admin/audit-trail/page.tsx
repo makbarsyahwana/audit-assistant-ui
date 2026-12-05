@@ -67,6 +67,8 @@ const abstainReasonLabel: Record<string, string> = {
   low_confidence: "Low confidence",
   guardrail_blocked: "Blocked",
   circuit_open: "Service down",
+  service_unavailable: "Service down",
+  query_rejected: "Rejected input",
 };
 
 const stepStatusIcon: Record<AgentStep["status"], { icon: React.ElementType; color: string }> = {

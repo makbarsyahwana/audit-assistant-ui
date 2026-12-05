@@ -89,7 +89,10 @@ export type AbstainReason =
   | "no_citations_low_confidence"
   | "guardrail_blocked"
   | "circuit_open"
-  | "low_confidence";
+  | "low_confidence"
+  // Recorded in the audit trail for failed requests (the chat shows the error)
+  | "query_rejected"
+  | "service_unavailable";
 
 export interface ChatSession {
   id: string;

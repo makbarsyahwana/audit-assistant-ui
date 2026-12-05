@@ -19,6 +19,8 @@ export const ABSTAIN_COPY: Record<AbstainReason, string> = {
   low_confidence: "The documents support this only weakly, so the answer was withheld.",
   guardrail_blocked: "The answer was blocked by a safety check before it reached you.",
   circuit_open: "The AI service is temporarily unavailable. Try again in a minute.",
+  query_rejected: "The question was rejected by the input safety check.",
+  service_unavailable: "The AI service is temporarily unavailable. Try again in a minute.",
 };
 
 const CORPUS_REASONS: AbstainReason[] = [
@@ -34,9 +36,10 @@ const CORPUS_REASONS: AbstainReason[] = [
  */
 export function AbstainNotice({ reason, engagementId, includeGlobal = true }: AbstainNoticeProps) {
   const isCorpusGap = !reason || CORPUS_REASONS.includes(reason);
-  const Icon = reason === "circuit_open" ? CloudOff : isCorpusGap ? FileSearch : ShieldAlert;
+  const serviceDown = reason === "circuit_open" || reason === "service_unavailable";
+  const Icon = serviceDown ? CloudOff : isCorpusGap ? FileSearch : ShieldAlert;
   const title =
-    reason === "circuit_open"
+    serviceDown
       ? "Service unavailable"
       : isCorpusGap
         ? "Not found in your documents"

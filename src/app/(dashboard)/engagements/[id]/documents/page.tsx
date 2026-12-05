@@ -288,15 +288,21 @@ export default function DocumentsPage() {
                       <Badge
                         variant={doc.ingestionStatus === "failed" ? "destructive" : "outline"}
                         className="text-xs gap-1"
-                        title={doc.ingestionStatus === "failed" ? doc.ingestionError : undefined}
+                        title={doc.ingestionError || undefined}
                       >
                         {(doc.ingestionStatus === "pending" || doc.ingestionStatus === "processing") && (
                           <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
                         )}
                         {statusLabel[doc.ingestionStatus ?? "pending"]}
                       </Badge>
-                      {doc.ingestionStatus === "failed" && doc.ingestionError && (
-                        <p className="mt-1 max-w-[220px] truncate text-[10px] text-destructive">
+                      {doc.ingestionError && (
+                        <p
+                          className={`mt-1 max-w-[220px] truncate text-[10px] ${
+                            doc.ingestionStatus === "failed"
+                              ? "text-destructive"
+                              : "text-muted-foreground"
+                          }`}
+                        >
                           {doc.ingestionError}
                         </p>
                       )}

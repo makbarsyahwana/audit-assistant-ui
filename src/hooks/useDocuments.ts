@@ -63,13 +63,14 @@ export function useDocuments(engagementId?: string) {
     if (!hasIndexing) return;
     const timer = setInterval(async () => {
       const pending = documentsRef.current.filter(isIndexing);
-      const updated = await Promise.all(
-        pending.map((doc) =>
-          apiClient
-            .post<AuditDocument>(`/documents/${doc.id}/refresh-status`)
-            .catch(() => doc)
-        )
-      );
+      if (pending.length === 0) return;
+      // One request per poll, whatever the number of files: a request per
+      // document hit the API's 60 req/min throttle during bulk uploads.
+      const updated = await apiClient
+        .post<AuditDocument[]>("/documents/refresh-status", {
+          ids: pending.map((d) => d.id),
+        })
+        .catch(() => [] as AuditDocument[]);
       const byId = new Map(updated.map((d) => [d.id, d]));
       setDocuments((prev) => prev.map((d) => byId.get(d.id) ?? d));
     }, INDEXING_POLL_MS);

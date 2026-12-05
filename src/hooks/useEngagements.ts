@@ -5,7 +5,8 @@ import type { Engagement } from "@/types/engagement";
 import type { AppMode } from "@/types/mode";
 import { apiClient } from "@/lib/api";
 
-export function useEngagements(mode: AppMode = "audit") {
+/** Engagements of one mode, or every visible engagement when mode is null. */
+export function useEngagements(mode: AppMode | null = "audit") {
   const [engagements, setEngagements] = useState<Engagement[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Lock, RotateCcw, Send, Square } from "lucide-react";
 import { AgentTurnView } from "@/components/agent/agent-turn";
@@ -20,7 +20,14 @@ function AgentPageContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { mode } = useModeContext();
-  const { engagements } = useEngagements(mode);
+  // All engagements, not just the current mode's: a link to /agent?engagement=
+  // for a Legal engagement used to show the first Audit engagement in the
+  // picker while the agent searched the Legal one.
+  const { engagements: all } = useEngagements(null);
+  const engagements = useMemo(() => {
+    const inMode = (e: { mode?: string }) => Number(e.mode?.toLowerCase() === mode);
+    return [...all].sort((a, b) => inMode(b) - inMode(a) || a.name.localeCompare(b.name));
+  }, [all, mode]);
   const [engagementId, setEngagementId] = useState<string | undefined>(
     searchParams.get("engagement") ?? undefined
   );
@@ -72,6 +79,7 @@ function AgentPageContent() {
             {engagements.map((e) => (
               <option key={e.id} value={e.id}>
                 {e.name}
+                {e.mode ? ` (${e.mode.toLowerCase()})` : ""}
               </option>
             ))}
           </select>

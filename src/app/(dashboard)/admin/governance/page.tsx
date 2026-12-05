@@ -266,7 +266,9 @@ export default function GovernancePage() {
                   </div>
                   <p className="text-xs text-muted-foreground">{card.purpose}</p>
                   <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-                    <span>Context: {(card.contextWindow / 1000).toFixed(0)}K tokens</span>
+                    {card.contextWindow > 0 && (
+                      <span>Context: {(card.contextWindow / 1000).toFixed(0)}K tokens</span>
+                    )}
                     <span>Updated: {formatDateTime(card.lastUpdated)}</span>
                   </div>
 

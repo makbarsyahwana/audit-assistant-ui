@@ -34,6 +34,23 @@ const safeUrlTransform = (url: string): string => {
   }
 };
 
+/**
+ * The engine marks sources as [CITE:<chunk id>]. Show them as numbered
+ * links to the matching source card ("[2]") instead of raw ids; markers
+ * for chunks that are not in the citation list are dropped.
+ */
+export function linkCitations(
+  content: string,
+  citations: { chunkId: string }[] | undefined,
+  messageId: string
+): string {
+  const index = new Map((citations ?? []).map((c, i) => [c.chunkId, i + 1]));
+  return content.replace(/\[CITE:([A-Za-z0-9-]+)\]/g, (_m, id: string) => {
+    const n = index.get(id);
+    return n ? `[${n}](#cite-${messageId}-${n})` : "";
+  });
+}
+
 export function ChatMessage({ message, detailLevel = "user" }: ChatMessageProps) {
   const { data: session } = useSession();
   const isUser = message.role === "user";
@@ -73,9 +90,22 @@ export function ChatMessage({ message, detailLevel = "user" }: ChatMessageProps)
             h3: ({ children }) => <h3 className="font-serif text-base font-normal mt-3 mb-1 text-foreground">{children}</h3>,
             code: ({ children }) => <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono text-foreground">{children}</code>,
             blockquote: ({ children }) => <blockquote className="border-l-2 border-border pl-4 italic text-muted-foreground">{children}</blockquote>,
+            a: ({ href, children }) =>
+              href?.startsWith("#cite-") ? (
+                <a
+                  href={href}
+                  className="mx-0.5 rounded bg-muted px-1 py-px align-baseline font-sans text-[10px] font-semibold text-foreground no-underline hover:bg-foreground hover:text-background"
+                >
+                  {children}
+                </a>
+              ) : (
+                <a href={href} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">
+                  {children}
+                </a>
+              ),
           }}
         >
-          {message.content}
+          {linkCitations(message.content, message.citations, message.id)}
         </ReactMarkdown>
       </div>
 
@@ -116,7 +146,9 @@ export function ChatMessage({ message, detailLevel = "user" }: ChatMessageProps)
           </p>
           <div className="grid gap-2 sm:grid-cols-2">
             {message.citations.map((citation, index) => (
-              <CitationCard key={citation.id} citation={citation} index={index} />
+              <div key={citation.id} id={`cite-${message.id}-${index + 1}`} className="scroll-mt-24">
+                <CitationCard citation={citation} index={index} />
+              </div>
             ))}
           </div>
         </div>

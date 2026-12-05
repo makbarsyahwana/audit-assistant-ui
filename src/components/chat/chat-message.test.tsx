@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { createElement } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { ChatMessage } from "./chat-message";
+import { ChatMessage, linkCitations } from "./chat-message";
 import type { ChatMessage as ChatMessageType } from "@/types/chat";
 
 vi.mock("next-auth/react", () => ({
@@ -71,5 +71,16 @@ describe("ChatMessage abstain notice", () => {
       }),
     );
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+});
+
+describe("linkCitations", () => {
+  it("turns engine citation markers into numbered links to the source cards", () => {
+    const text = linkCitations(
+      "Cap is USD 2m [CITE:aaa-1][CITE:bbb-2]. Unknown [CITE:zzz-9].",
+      [{ chunkId: "aaa-1" }, { chunkId: "bbb-2" }],
+      "m1"
+    );
+    expect(text).toBe("Cap is USD 2m [1](#cite-m1-1)[2](#cite-m1-2). Unknown .");
   });
 });

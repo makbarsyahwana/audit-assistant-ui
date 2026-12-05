@@ -9,6 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useModeContext } from "@/contexts/ModeContext";
 import { useEngagements } from "@/hooks/useEngagements";
 import { useResearchAgent } from "@/hooks/useResearchAgent";
+import { GLOBAL_ENGAGEMENT_ID } from "@/lib/constants";
 
 const SUGGESTIONS = [
   "Which open ITGC findings relate to change approval, and which controls do they affect?",
@@ -26,7 +27,9 @@ function AgentPageContent() {
   const { engagements: all } = useEngagements(null);
   const engagements = useMemo(() => {
     const inMode = (e: { mode?: string }) => Number(e.mode?.toLowerCase() === mode);
-    return [...all].sort((a, b) => inMode(b) - inMode(a) || a.name.localeCompare(b.name));
+    return all
+      .filter((e) => e.id !== GLOBAL_ENGAGEMENT_ID)
+      .sort((a, b) => inMode(b) - inMode(a) || a.name.localeCompare(b.name));
   }, [all, mode]);
   const [engagementId, setEngagementId] = useState<string | undefined>(
     searchParams.get("engagement") ?? undefined

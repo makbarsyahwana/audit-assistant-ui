@@ -18,6 +18,8 @@ interface ChatInputProps {
     }
   ) => void;
   loading?: boolean;
+  /** Blocks typing and sending (e.g. no engagement chosen yet). */
+  disabled?: boolean;
   placeholder?: string;
   /** Legal mode: pre-select engagement default jurisdiction when user has not picked chips */
   defaultJurisdiction?: string;
@@ -27,6 +29,7 @@ interface ChatInputProps {
 export function ChatInput({
   onSend,
   loading = false,
+  disabled = false,
   placeholder = "Ask a question about your audit documents…",
   defaultJurisdiction,
   appMode = "audit",
@@ -88,7 +91,7 @@ export function ChatInput({
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || loading) return;
+    if (!input.trim() || loading || disabled) return;
 
     const jurisdictions =
       selectedJurisdictions.length > 0
@@ -124,7 +127,7 @@ export function ChatInput({
             onKeyDown={handleKeyDown}
             placeholder={placeholder}
             rows={3}
-            disabled={loading}
+            disabled={loading || disabled}
             className="w-full resize-none bg-transparent text-sm leading-relaxed text-foreground placeholder:text-muted-foreground/60 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50 scrollbar-thin"
           />
         </div>
@@ -285,7 +288,7 @@ export function ChatInput({
 
           <button
             type="submit"
-            disabled={!input.trim() || loading}
+            disabled={!input.trim() || loading || disabled}
             className={cn(
               "flex h-8 w-8 items-center justify-center rounded-lg transition-colors",
               input.trim() && !loading

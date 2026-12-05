@@ -1,19 +1,112 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
-import type { AbstainReason, ChatMessage, QueryComplexity } from "@/types/chat";
+import { useState, useCallback, useEffect, useRef } from "react";
+import type { AbstainReason, ChatMessage, Citation, QueryComplexity } from "@/types/chat";
 import { apiClient } from "@/lib/api";
+
+/** Citation as the API returns it (chat answer or stored conversation). */
+interface ApiCitation {
+  chunkId: string;
+  documentId?: string;
+  engagementId?: string;
+  documentName?: string;
+  sourceUrl?: string | null;
+  pageNumber?: number;
+  excerpt?: string;
+  score?: number;
+}
+
+/** A stored conversation message from GET /chat/threads/:id. */
+export interface HistoryMessage {
+  role: "user" | "assistant";
+  content: string;
+  createdAt: string;
+  runId?: string;
+  citations?: ApiCitation[];
+  confidence?: number;
+  explanation?: string;
+  abstained?: boolean;
+  abstainReason?: AbstainReason;
+}
+
+export function toCitations(runId: string, citations: ApiCitation[] = []): Citation[] {
+  return citations.map((c, idx) => ({
+    id: `cite_${runId}_${idx}`,
+    documentId: c.documentId || c.chunkId,
+    engagementId: c.engagementId,
+    documentTitle: c.documentName || "Untitled document",
+    sourceUrl: c.sourceUrl || undefined,
+    chunkId: c.chunkId,
+    pageNumber: c.pageNumber,
+    snippet: c.excerpt ?? "",
+    score: c.score ?? 0,
+    retrievalType: "hybrid" as const,
+  }));
+}
+
+const confidenceLevelOf = (confidence: number): ChatMessage["confidenceLevel"] =>
+  confidence >= 0.8 ? "high" : confidence >= 0.5 ? "medium" : "low";
+
+/** Rebuild chat messages from a stored conversation. */
+export function fromHistory(history: HistoryMessage[], engagementId?: string): ChatMessage[] {
+  return history.map((m, i) => {
+    const id = m.runId ? `msg_${m.runId}` : `hist_${i}_${m.createdAt}`;
+    if (m.role === "user") {
+      return { id, role: "user", content: m.content, timestamp: m.createdAt };
+    }
+    const confidence = m.confidence ?? 0;
+    return {
+      id,
+      role: "assistant",
+      content: m.content,
+      citations: toCitations(m.runId ?? `h${i}`, m.citations),
+      confidence,
+      confidenceLevel: confidenceLevelOf(confidence),
+      explanation: m.explanation,
+      abstained: Boolean(m.abstained),
+      abstainReason: m.abstainReason,
+      engagementId,
+      timestamp: m.createdAt,
+    };
+  });
+}
 
 export function useChat(engagementId?: string) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [threadId, setThreadId] = useState<string | null>(null);
   const threadIdRef = useRef<string | null>(null);
 
-  const loadHistory = useCallback(async () => {
-    // Real API: history is managed by LangGraph checkpointer via threadId
-    // No separate history endpoint needed — messages accumulate in state
-  }, []);
+  // A conversation belongs to one engagement: switching starts afresh.
+  useEffect(() => {
+    setMessages([]);
+    setError(null);
+    threadIdRef.current = null;
+    setThreadId(null);
+  }, [engagementId]);
+
+  /** Reopen a stored conversation; later questions continue it. */
+  const loadThread = useCallback(
+    async (id: string) => {
+      if (!engagementId) return;
+      setLoading(true);
+      setError(null);
+      try {
+        const history = await apiClient.get<HistoryMessage[]>(
+          `/chat/threads/${encodeURIComponent(id)}?engagementId=${encodeURIComponent(engagementId)}`
+        );
+        setMessages(fromHistory(history, engagementId));
+        threadIdRef.current = id;
+        setThreadId(id);
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Could not open the conversation");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [engagementId]
+  );
 
   const sendMessage = useCallback(
     async (
@@ -43,16 +136,7 @@ export function useChat(engagementId?: string) {
         // Real API call to audit-assistant-api
         const response = await apiClient.post<{
           answer: string;
-          citations: Array<{
-            chunkId: string;
-            documentId?: string;
-            engagementId?: string;
-            documentName?: string;
-            sourceUrl?: string | null;
-            pageNumber?: number;
-            excerpt?: string;
-            score?: number;
-          }>;
+          citations: ApiCitation[];
           confidence: number;
           explanation: string;
           abstained?: boolean;
@@ -80,9 +164,9 @@ export function useChat(engagementId?: string) {
         });
 
         threadIdRef.current = response.threadId;
+        setThreadId(response.threadId);
 
-        const confidenceLevel =
-          response.confidence >= 0.8 ? "high" : response.confidence >= 0.5 ? "medium" : "low";
+        const confidenceLevel = confidenceLevelOf(response.confidence);
 
         const resolvedComplexity: QueryComplexity =
           response.complexity === "simple" || response.complexity === "complex"
@@ -95,18 +179,7 @@ export function useChat(engagementId?: string) {
           id: `msg_${response.runId}`,
           role: "assistant",
           content: response.answer,
-          citations: response.citations.map((c, idx) => ({
-            id: `cite_${response.runId}_${idx}`,
-            documentId: c.documentId || c.chunkId,
-            engagementId: c.engagementId,
-            documentTitle: c.documentName || "Untitled document",
-            sourceUrl: c.sourceUrl || undefined,
-            chunkId: c.chunkId,
-            pageNumber: c.pageNumber,
-            snippet: c.excerpt ?? "",
-            score: c.score ?? 0,
-            retrievalType: "hybrid" as const,
-          })),
+          citations: toCitations(response.runId, response.citations),
           confidence: response.confidence,
           confidenceLevel,
           explanation: response.explanation,
@@ -131,17 +204,21 @@ export function useChat(engagementId?: string) {
     [engagementId]
   );
 
+  /** Start a new conversation (the old one stays in the history list). */
   const clearMessages = useCallback(() => {
     setMessages([]);
+    setError(null);
     threadIdRef.current = null;
+    setThreadId(null);
   }, []);
 
   return {
     messages,
     loading,
     error,
+    threadId,
     sendMessage,
     clearMessages,
-    loadHistory,
+    loadThread,
   };
 }

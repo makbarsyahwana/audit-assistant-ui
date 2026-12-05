@@ -1,6 +1,10 @@
 import type { Config } from "tailwindcss";
 
 const config: Config = {
+  // The app has a light theme only. With Tailwind's default ("media"), dark:
+  // classes followed the OS setting, so on a Mac in dark mode the refusal
+  // notice turned dark-on-light and became unreadable.
+  darkMode: "class",
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",

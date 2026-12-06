@@ -7,8 +7,7 @@ import { FolderOpen, Search, FileText, Users, MessageSquare } from "lucide-react
 import { UploadDocumentDialog } from "@/components/documents/upload-document-dialog";
 import { useModeContext } from "@/contexts/ModeContext";
 import { useEngagements } from "@/hooks/useEngagements";
-import { buildUploadForm } from "@/hooks/useDocuments";
-import { apiClient } from "@/lib/api";
+import { useUploads } from "@/contexts/UploadsContext";
 import { GLOBAL_ENGAGEMENT_ID } from "@/lib/constants";
 import type { Engagement } from "@/types/engagement";
 import { cn, formatBytes } from "@/lib/utils";
@@ -72,6 +71,7 @@ function CollectionCard({ engagement }: { engagement: Engagement }) {
 
 export default function RepositoryPage() {
   const router = useRouter();
+  const { upload } = useUploads();
   const { mode, config } = useModeContext();
   const [search, setSearch] = useState("");
   const [activeTab, setActiveTab] = useState<"collections" | "extracts">("collections");
@@ -129,10 +129,7 @@ export default function RepositoryPage() {
             <UploadDocumentDialog
               disabled={!uploadTarget}
               onUpload={async (file, input) => {
-                await apiClient.upload(
-                  "/documents/upload",
-                  buildUploadForm(file, { ...input, engagementId: uploadTarget })
-                );
+                await upload(file, { ...input, engagementId: uploadTarget });
                 // The engagement's documents page shows indexing progress.
                 router.push(`/engagements/${uploadTarget}/documents`);
               }}

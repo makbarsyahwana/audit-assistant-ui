@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { getInitials } from "@/lib/utils";
 import { useModeContext } from "@/contexts/ModeContext";
 import { ModeSelector } from "./mode-selector";
+import { UploadsPanel } from "./uploads-panel";
 
 interface NavItem {
   label: string;
@@ -131,6 +132,8 @@ export function Sidebar() {
           </>
         )}
       </nav>
+
+      <UploadsPanel />
     </aside>
   );
 }

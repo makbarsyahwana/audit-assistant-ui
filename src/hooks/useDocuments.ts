@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import type { AuditDocument, UploadDocumentInput } from "@/types/document";
 import { apiClient } from "@/lib/api";
+import { useUploads } from "@/contexts/UploadsContext";
 
 interface PaginatedResponse<T> {
   data: T[];
@@ -30,6 +31,7 @@ export function useDocuments(engagementId?: string) {
   const [documents, setDocuments] = useState<AuditDocument[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const { upload } = useUploads();
   const documentsRef = useRef<AuditDocument[]>([]);
   documentsRef.current = documents;
 
@@ -80,14 +82,12 @@ export function useDocuments(engagementId?: string) {
   /** Upload a file to this engagement and add it to the list as "processing". */
   const uploadDocument = useCallback(
     async (file: File, input: Omit<UploadDocumentInput, "engagementId">) => {
-      const created = await apiClient.upload<AuditDocument>(
-        "/documents/upload",
-        buildUploadForm(file, { ...input, engagementId })
-      );
+      // Tracked app-wide too, so the sidebar keeps showing it on other pages.
+      const created = await upload(file, { ...input, engagementId });
       setDocuments((prev) => [created, ...prev]);
       return created;
     },
-    [engagementId]
+    [engagementId, upload]
   );
 
   const deleteDocument = useCallback(async (id: string) => {

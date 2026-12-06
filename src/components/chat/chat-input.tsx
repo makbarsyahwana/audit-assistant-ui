@@ -1,10 +1,75 @@
 "use client";
 
 import { useState, useRef, useEffect, useMemo } from "react";
-import { ArrowRight, Loader2, Lock, Paperclip, Sparkles, Globe, Check, X } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  Globe,
+  Loader2,
+  Lock,
+  Paperclip,
+  Sparkles,
+  X,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useGlobalDocuments } from "@/hooks/useGlobalDocuments";
 import { UAT_JURISDICTIONS, docJurisdiction, type JurisdictionCode } from "@/lib/jurisdictions";
+import { ACCEPTED_EXTENSIONS } from "@/components/documents/upload-document-dialog";
+import type { ChatAttachment } from "@/hooks/useChatAttachments";
+
+const ATTACHMENT_LABEL: Record<ChatAttachment["status"], string> = {
+  uploading: "Uploading…",
+  indexing: "Indexing…",
+  ready: "Ready to ask about",
+  failed: "Failed",
+};
+
+function AttachmentChip({
+  attachment,
+  onDismiss,
+}: {
+  attachment: ChatAttachment;
+  onDismiss?: (key: string) => void;
+}) {
+  const { status } = attachment;
+  const busy = status === "uploading" || status === "indexing";
+  return (
+    <li
+      className={cn(
+        "flex max-w-full items-center gap-1.5 rounded-md border px-2 py-1 text-xs",
+        status === "failed"
+          ? "border-destructive/40 bg-destructive/10 text-destructive"
+          : "border-border bg-muted/50 text-foreground"
+      )}
+      title={attachment.error ?? undefined}
+    >
+      {busy ? (
+        <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" />
+      ) : status === "ready" ? (
+        <CheckCircle2 className="h-3 w-3 shrink-0 text-emerald-600" aria-hidden="true" />
+      ) : (
+        <AlertCircle className="h-3 w-3 shrink-0" aria-hidden="true" />
+      )}
+      <span className="max-w-[220px] truncate font-medium">{attachment.name}</span>
+      <span className={cn("shrink-0", status !== "failed" && "text-muted-foreground")}>
+        · {ATTACHMENT_LABEL[status]}
+        {status === "failed" && attachment.error ? `: ${attachment.error}` : ""}
+      </span>
+      {!busy && onDismiss && (
+        <button
+          type="button"
+          onClick={() => onDismiss(attachment.key)}
+          aria-label={`Remove ${attachment.name} from this list`}
+          className="ml-0.5 shrink-0 rounded text-muted-foreground hover:text-foreground"
+        >
+          <X className="h-3 w-3" />
+        </button>
+      )}
+    </li>
+  );
+}
 
 interface ChatInputProps {
   onSend: (
@@ -24,6 +89,11 @@ interface ChatInputProps {
   /** Legal mode: pre-select engagement default jurisdiction when user has not picked chips */
   defaultJurisdiction?: string;
   appMode?: "audit" | "legal" | "compliance";
+  /** Upload files to the open engagement. The Files button is hidden without it. */
+  onAttachFiles?: (files: File[]) => void;
+  /** Files attached in this conversation and their indexing state. */
+  attachments?: ChatAttachment[];
+  onDismissAttachment?: (key: string) => void;
 }
 
 export function ChatInput({
@@ -33,6 +103,9 @@ export function ChatInput({
   placeholder = "Ask a question about your audit documents…",
   defaultJurisdiction,
   appMode = "audit",
+  onAttachFiles,
+  attachments = [],
+  onDismissAttachment,
 }: ChatInputProps) {
   const [input, setInput] = useState("");
   const [deepAnalysis, setDeepAnalysis] = useState(false);
@@ -42,6 +115,9 @@ export function ChatInput({
   const [engagementOnly, setEngagementOnly] = useState(false);
   const sourcesRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [dragging, setDragging] = useState(false);
+  const canAttach = Boolean(onAttachFiles) && !disabled;
   const { documents: globalDocs } = useGlobalDocuments();
 
   // Jurisdiction chips are only meaningful in legal mode; reset selection when leaving
@@ -116,9 +192,40 @@ export function ChatInput({
     }
   };
 
+  const handleFiles = (list: FileList | null) => {
+    const files = Array.from(list ?? []);
+    if (files.length > 0 && canAttach) onAttachFiles?.(files);
+  };
+
   return (
-    <form onSubmit={handleSubmit}>
-      <div className="rounded-xl border border-border bg-card shadow-sm focus-within:shadow-md focus-within:border-foreground/20 transition-all">
+    <form
+      onSubmit={handleSubmit}
+      onDragOver={(e) => {
+        if (!canAttach || !e.dataTransfer.types.includes("Files")) return;
+        e.preventDefault();
+        setDragging(true);
+      }}
+      onDragLeave={() => setDragging(false)}
+      onDrop={(e) => {
+        if (!canAttach) return;
+        e.preventDefault();
+        setDragging(false);
+        handleFiles(e.dataTransfer.files);
+      }}
+    >
+      <div
+        className={cn(
+          "rounded-xl border border-border bg-card shadow-sm focus-within:shadow-md focus-within:border-foreground/20 transition-all",
+          dragging && "border-accent ring-2 ring-accent/30"
+        )}
+      >
+        {attachments.length > 0 && (
+          <ul aria-label="Attached files" className="flex flex-wrap gap-1.5 px-4 pt-3">
+            {attachments.map((a) => (
+              <AttachmentChip key={a.key} attachment={a} onDismiss={onDismissAttachment} />
+            ))}
+          </ul>
+        )}
         <div className="px-4 pt-4 pb-2">
           <textarea
             ref={textareaRef}
@@ -164,13 +271,32 @@ export function ChatInput({
 
         <div className="flex items-center justify-between border-t border-border/60 px-3 py-2">
           <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors"
-            >
-              <Paperclip className="h-3.5 w-3.5" />
-              Files
-            </button>
+            {onAttachFiles && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  hidden
+                  accept={ACCEPTED_EXTENSIONS.join(",")}
+                  data-testid="chat-file-input"
+                  onChange={(e) => {
+                    handleFiles(e.target.files);
+                    e.target.value = "";
+                  }}
+                />
+                <button
+                  type="button"
+                  disabled={!canAttach}
+                  onClick={() => fileInputRef.current?.click()}
+                  title="Add files to this engagement so Counsel can answer from them"
+                  className="flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Paperclip className="h-3.5 w-3.5" />
+                  Files
+                </button>
+              </>
+            )}
 
             <div ref={sourcesRef} className="relative">
               <button

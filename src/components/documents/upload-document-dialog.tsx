@@ -64,9 +64,11 @@ export function validateUploadFile(file: File): string | null {
 
 interface UploadDocumentDialogProps {
   onUpload: (file: File, input: Omit<UploadDocumentInput, "engagementId">) => Promise<unknown>;
+  /** Disable the trigger button (e.g. no engagement chosen yet). */
+  disabled?: boolean;
 }
 
-export function UploadDocumentDialog({ onUpload }: UploadDocumentDialogProps) {
+export function UploadDocumentDialog({ onUpload, disabled = false }: UploadDocumentDialogProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
@@ -134,7 +136,7 @@ export function UploadDocumentDialog({ onUpload }: UploadDocumentDialogProps) {
       }}
     >
       <DialogTrigger asChild>
-        <Button>
+        <Button disabled={disabled}>
           <Upload className="mr-2 h-4 w-4" />
           Upload Document
         </Button>

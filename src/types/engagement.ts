@@ -23,9 +23,12 @@ export interface EngagementMember {
 
 export interface EngagementStats {
   documentCount: number;
-  queryCount: number;
-  findingCount: number;
-  coveragePercent: number;
+  /** Sum of the engagement's uploaded file sizes */
+  totalSizeBytes?: number;
+  queryCount?: number;
+  findingCount?: number;
+  /** Not computed by the API yet */
+  coveragePercent?: number;
 }
 
 export interface Engagement {

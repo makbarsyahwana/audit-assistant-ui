@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { useModeContext } from "@/contexts/ModeContext";
 import { useChat } from "@/hooks/useChat";
+import { useChatAttachments } from "@/hooks/useChatAttachments";
 import { useChatThreads } from "@/hooks/useChatThreads";
 import { useEngagement, useEngagements } from "@/hooks/useEngagements";
 import { cn } from "@/lib/utils";
@@ -101,6 +102,7 @@ function ChatPageContent() {
   const { messages, loading, error, threadId, sendMessage, clearMessages, loadThread } =
     useChat(engagementId);
   const { threads, refresh: refreshThreads } = useChatThreads(engagementId);
+  const { attachments, attach, dismiss } = useChatAttachments(engagementId);
   const scrollRef = useRef<HTMLDivElement>(null);
   const [detailLevel, setDetailLevel] = useState<DetailLevel>("user");
   const [isDeepAnalysis, setIsDeepAnalysis] = useState(false);
@@ -307,6 +309,9 @@ function ChatPageContent() {
             loading={loading}
             appMode={engagement?.mode}
             defaultJurisdiction={engagement?.jurisdiction}
+            onAttachFiles={attach}
+            attachments={attachments}
+            onDismissAttachment={dismiss}
           />
         </div>
       </div>
